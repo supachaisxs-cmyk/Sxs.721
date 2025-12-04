@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Big Mountain 2025 — Showtime Selector</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+  :root{
+    --bg: #f7f5f8;
+    --panel: #ffffff;
+    --accent: #ff4da6;
+    --muted: #6b7280;
+    --text: #111827;
+    --stage-bg: #f1f5f9;
+    --card: #ffffff;
+  }
+  *{box-sizing:border-box}
+  body{font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; margin:0; background:var(--bg); color:var(--text);}
+  .wrap{max-width:1100px;margin:18px auto;padding:18px;background:linear-gradient(180deg, #ffffff 0%, #fff 100%);border-radius:12px; box-shadow:0 6px 20px rgba(17,24,39,0.06);}
+  header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+  header h1{font-size:20px;margin:0}
+  .controls{display:flex;gap:8px;align-items:center}
+  .btn{background:transparent;color:var(--text);padding:8px 12px;border-radius:999px;border:1px solid #e6e9ee;font-weight:600;cursor:pointer}
+  .btn.active{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .layout{display:grid;grid-template-columns:1fr 320px;gap:14px}
+  .timetable{background:var(--panel);border-radius:8px;padding:12px;overflow:auto;border:1px solid #eef2f7}
+  .time-row{display:flex;gap:0;align-items:stretch;margin-bottom:8px}
+  .time-row .hour{flex:0 0 78px;text-align:center;background:#0f1720;color:#fff;padding:6px 8px;border-radius:6px;font-weight:700;margin-right:8px}
+  .stage-row{display:flex;align-items:center;min-height:64px;border-top:1px solid #f1f5f9;padding:8px 0;position:relative}
+  .stage-label{width:160px;padding-left:6px;font-weight:700;color:var(--muted);font-size:14px}
+  .stage-track{flex:1;position:relative;height:64px;background:var(--stage-bg);border-radius:6px;margin-left:8px;padding:6px;overflow:hidden}
+  .slot-line{position:absolute;left:0;right:0;top:0;height:100%;display:flex}
+  .slot-line .slot{flex:1;border-right:1px dashed rgba(0,0,0,0.03)}
+  .badge{position:absolute;top:8px;height:48px;border-radius:10px;padding:8px 10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 6px 14px rgba(2,6,23,0.08)}
+  .badge.small{height:36px;top:12px;border-radius:8px;padding:6px 8px}
+  .badge.selected{outline:3px solid rgba(0,0,0,0.08); transform:translateY(-2px)}
+  /* stage color set (muted palette) */
+  .c-ferris{background:#7dd3c9;color:#042023}
+  .c-block{background:#ef4444}
+  .c-red{background:#ef476f}
+  .c-harn{background:#fbbf24;color:#111}
+  .c-district{background:#60a5fa;color:#042042}
+  .c-lang{background:#fb923c;color:#042042}
+  .c-rum{background:#a78bfa;color:#fff}
+  .c-cow{background:#f472b6}
+  .c-black{background:#ef6363}
+  .c-egg{background:#60a5fa}
+  .c-chic{background:#34d399;color:#042042}
+  .c-krat{background:#fb923c}
+  /* personal schedule panel */
+  .panel{background:var(--card);border-radius:8px;padding:12px;border:1px solid #eef2f7;max-height:720px;overflow:auto}
+  .panel h3{margin:0 0 8px 0}
+  .mylist{display:flex;flex-direction:column;gap:8px}
+  .my-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:#fbfbfc;border:1px solid #f1f5f8}
+  .actions{display:flex;gap:8px;margin-top:12px;align-items:center}
+  .export-btn{background:#111;color:#fff;padding:10px 14px;border-radius:8px;border:none;cursor:pointer;font-weight:700}
+  .muted{color:var(--muted);font-size:13px}
+  @media (max-width:980px){
+    .layout{grid-template-columns:1fr; }
+    .stage-label{width:120px}
+    .time-row .hour{flex:0 0 68px}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap" id="root">
+    <header>
+      <h1>Big Mountain 2025 — Showtime Selector</h1>
+      <div class="controls">
+        <button class="btn day-btn active" data-day="2025-12-06">6 ธ.ค. 2025</button>
+        <button class="btn day-btn" data-day="2025-12-07">7 ธ.ค. 2025</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <div class="timetable" id="timetable">
+        <div class="time-row"><div class="hour">เวลา</div><div style="flex:1;color:#475569;padding:6px 12px">13:00 — 23:00</div></div>
+        <div id="rows"></div>
+      </div>
+
+      <div class="panel">
+        <h3>ตารางส่วนตัวของคุณ</h3>
+        <div class="muted">คลิกที่ชื่อวงเพื่อเลือก/ยกเลิก — ตารางนี้จะรวมวงที่คุณติ๊กไว้</div>
+        <div class="mylist" id="mylist" style="margin-top:10px"></div>
+
+        <div class="actions">
+          <button class="export-btn" id="exportBtn">บันทึกเป็นภาพ</button>
+          <button class="btn" id="clearAll">ล้างทั้งหมด</button>
+        </div>
+
+        <p class="muted" style="margin-top:12px">สีและการจัดวางออกแบบให้เรียบและอ่านง่าย — สามารถแก้ชื่อ/เวลาได้จากตัวแปร JavaScript ในไฟล์นี้</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- html2canvas for export -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+<script>
+/*
+  Usage:
+  - แก้ข้อมูลในตัวแปร `lineup` หากต้องการปรับชื่อ/เวลา/เวที
+  - เวลาเป็น "HH:MM" (24h)
+  - stage ต้องเป็น id ใน array `stages`
+*/
+
+const stages = [
+  { id:'ferris', title:'FERRIS WHEEL STAGE', cls:'c-ferris' },
+  { id:'block', title:'BLOCK STAGE', cls:'c-block' },
+  { id:'red', title:'RED STAGE', cls:'c-red' },
+  { id:'harn', title:'HARN STAGE BY PEPSI', cls:'c-harn' },
+  { id:'district', title:"DISTRICT'S JAIL STAGE", cls:'c-district' },
+  { id:'lang', title:'LANGKADANG STAGE', cls:'c-lang' },
+  { id:'rum', title:'RUMWONG BAR X ระเบียบวาทะศิลป์', cls:'c-rum' },
+  { id:'cow', title:'COW STAGE', cls:'c-cow' },
+  { id:'black', title:'BLACK STAGE', cls:'c-black' },
+  { id:'egg', title:'EGG STAGE BY PEPSI', cls:'c-egg' },
+  { id:'chic', title:'CHIC STAGE', cls:'c-chic' },
+  { id:'krat', title:'KRATOM STAGE', cls:'c-krat' }
+];
+
+const startHour = 13;
+const endHour = 23;
+const totalMinutes = (endHour - startHour) * 60; // 600
+
+// ---- lineup data (ทั้งสองวัน) ----
+// ผมใส่ชื่อวงตามที่คุณให้มาจากภาพทั้งหมดที่ส่งมา (แก้ชื่อที่ไม่ตรงแล้ว)
+const lineup = {
+  "2025-12-06":[
+    // Ferris
+    {stage:'ferris', name:'SLOT MACHINE', start:'16:45', end:'17:45'},
+    {stage:'ferris', name:'LOMOSONIC', start:'18:00', end:'19:00'},
+    {stage:'ferris', name:'BANK PREETI', start:'19:15', end:'20:15'},
+    {stage:'ferris', name:'BIG ASS', start:'20:30', end:'21:30'},
+    {stage:'ferris', name:'POTATO', start:'21:45', end:'22:45'},
+    {stage:'ferris', name:'BODYSLAM', start:'23:00', end:'00:00'},
+
+    // Block
+    {stage:'block', name:'SAMUI', start:'16:15', end:'17:00'},
+    {stage:'block', name:'WOLF HOWL HARMONY (JP)', start:'17:15', end:'17:45'},
+    {stage:'block', name:'PROXIE', start:'21:00', end:'21:45'},
+    {stage:'block', name:'PERSES', start:'22:00', end:'22:45'},
+    {stage:'block', name:'FELIZZ', start:'18:45', end:'19:45'},
+    {stage:'block', name:'JASP.ER', start:'22:00', end:'22:45'},
+    {stage:'block', name:'PORSCHE', start:'18:45', end:'19:45'},
+    {stage:'block', name:'FOURTH', start:'20:15', end:'20:45'},
+    {stage:'block', name:'LYKN', start:'23:15', end:'23:45'},
+    {stage:'block', name:'MONICA', start:'16:15', end:'17:00'},
+    {stage:'block', name:'JAYLERR', start:'18:45', end:'19:45'},
+
+    // Red
+    {stage:'red', name:'TILLY BIRDS', start:'16:10', end:'16:55'},
+    {stage:'red', name:'PUN', start:'17:10', end:'17:55'},
+    {stage:'red', name:'CHAMELEON LIME WHOOPIEPIE (JP)', start:'18:10', end:'18:55'},
+    {stage:'red', name:'POLYCAT', start:'19:10', end:'19:55'},
+    {stage:'red', name:'SCRUBB', start:'20:10', end:'20:55'},
+    {stage:'red', name:'TATTOO COLOUR', start:'21:10', end:'21:55'},
+    {stage:'red', name:'TIMETHAI', start:'22:10', end:'22:55'},
+    {stage:'red', name:'URBOYTJ', start:'23:10', end:'23:55'},
+
+    // Harn
+    {stage:'harn', name:'SERIOUS BACON', start:'13:00', end:'13:45'},
+    {stage:'harn', name:'TRANCE EFFECT (IND)', start:'14:15', end:'15:00'},
+    {stage:'harn', name:'GUNCHARLIE', start:'15:30', end:'16:15'},
+    {stage:'harn', name:'SIMILE LAND (HR)', start:'16:45', end:'17:30'},
+    {stage:'harn', name:'JAMES ALYN', start:'18:00', end:'18:45'},
+    {stage:'harn', name:'WHAL & DOLPH', start:'19:15', end:'20:00'},
+    {stage:'harn', name:'MIRRR', start:'20:30', end:'21:15'},
+    {stage:'harn', name:'SAFEPLANET', start:'21:45', end:'22:30'},
+    {stage:'harn', name:'PARADOX', start:'23:00', end:'23:45'},
+
+    // District's Jail
+    {stage:'district', name:'TAITOSMITH', start:'13:15', end:'14:00'},
+    {stage:'district', name:'GANDHARVA', start:'14:30', end:'15:15'},
+    {stage:'district', name:'วิจิตรชน', start:'15:45', end:'16:30'},
+    {stage:'district', name:'RÉJIZZ', start:'17:00', end:'17:45'},
+    {stage:'district', name:'H 3 F', start:'18:15', end:'19:00'},
+    {stage:'district', name:'DESKTOP ERROR', start:'19:30', end:'20:15'},
+    {stage:'district', name:'HUGO', start:'20:45', end:'21:30'},
+    {stage:'district', name:'SRIRAJAH ROCKERS', start:'22:00', end:'22:45'},
+    {stage:'district', name:'สามานย์', start:'23:15', end:'00:00'},
+
+    // Langkadang
+    {stage:'lang', name:'YES INDEED', start:'15:00', end:'15:30'},
+    {stage:'lang', name:'ROOFTOP', start:'16:00', end:'16:45'},
+    {stage:'lang', name:'DE FLAMINGO', start:'17:15', end:'18:00'},
+    {stage:'lang', name:'MANUTSAWEE', start:'22:15', end:'23:00'},
+
+    // Rumwong bar
+    {stage:'rum', name:'อีสานนครศิลป์', start:'16:00', end:'19:00'},
+    {stage:'rum', name:'ระเบียบวาทะศิลป์', start:'19:00', end:'20:00'},
+    {stage:'rum', name:'ไทยไทย หัวใจศิลป์', start:'21:00', end:'22:00'},
+    {stage:'rum', name:'อีสานนครศิลป์ 2', start:'22:00', end:'00:00'}
+  ],
+
+  "2025-12-07":[
+    // Ferris
+    {stage:'ferris', name:'ONLY MONDAY', start:'16:45', end:'17:45'},
+    {stage:'ferris', name:'NONT TANONT', start:'18:00', end:'19:00'},
+    {stage:'ferris', name:'JEFF SATUR', start:'19:15', end:'20:15'},
+    {stage:'ferris', name:'THREE MAN DOWN', start:'20:30', end:'21:30'},
+    {stage:'ferris', name:'JOEY PHUWASIT', start:'21:45', end:'22:45'},
+    {stage:'ferris', name:'TAITOSMITH', start:'23:00', end:'00:00'},
+
+    // Cow
+    {stage:'cow', name:'V3RSE', start:'15:00', end:'15:30'},
+    {stage:'cow', name:'VIIS', start:'15:30', end:'16:00'},
+    {stage:'cow', name:'ALALA', start:'16:15', end:'16:45'},
+    {stage:'cow', name:'LIPTA', start:'17:00', end:'17:45'},
+    {stage:'cow', name:'BOWKYLION', start:'18:00', end:'18:45'},
+    {stage:'cow', name:'INK WARUNTORN', start:'19:00', end:'19:45'},
+    {stage:'cow', name:'GELBOYS', start:'20:00', end:'20:45'},
+    {stage:'cow', name:'ATLAS', start:'21:00', end:'21:45'},
+    {stage:'cow', name:'4EVE', start:'22:00', end:'22:45'},
+    {stage:'cow', name:'PIXXIE', start:'23:00', end:'23:45'},
+
+    // Black
+    {stage:'black', name:'HARD BOY', start:'16:10', end:'16:55'},
+    {stage:'black', name:'BOMB AT TRACK', start:'17:10', end:'17:55'},
+    {stage:'black', name:'THE DARKEST ROMANCE', start:'18:10', end:'18:55'},
+    {stage:'black', name:'PAPER PLANES', start:'19:10', end:'19:55'},
+    {stage:'black', name:'FREEHAND', start:'20:10', end:'20:55'},
+    {stage:'black', name:'LITTLE JOHN', start:'21:10', end:'21:55'},
+    {stage:'black', name:'SWEET MULLET', start:'22:10', end:'22:55'},
+    {stage:'black', name:'RETROSPECT', start:'23:10', end:'23:55'},
+
+    // Egg
+    {stage:'egg', name:'BLACKBEANS', start:'13:00', end:'13:45'},
+    {stage:'egg', name:'PAPUN BAND (TUT)', start:'14:15', end:'15:00'},
+    {stage:'egg', name:'YEW', start:'15:30', end:'16:15'},
+    {stage:'egg', name:'KRUNKLE (SG)', start:'16:45', end:'17:30'},
+    {stage:'egg', name:'MEAN BAND', start:'18:00', end:'18:45'},
+    {stage:'egg', name:'FELLOW FELLOW', start:'19:15', end:'20:00'},
+    {stage:'egg', name:'ANATOMY RABBIT', start:'20:30', end:'21:15'},
+    {stage:'egg', name:'DEPT', start:'21:45', end:'22:30'},
+    {stage:'egg', name:'GREASY CAFE', start:'23:00', end:'23:45'},
+
+    // Chic
+    {stage:'chic', name:'ADORA', start:'14:00', end:'14:45'},
+    {stage:'chic', name:'GOODMOOD', start:'15:15', end:'16:00'},
+    {stage:'chic', name:'LEMONY', start:'16:30', end:'17:15'},
+    {stage:'chic', name:'LANDOKMAI', start:'17:45', end:'18:30'},
+    {stage:'chic', name:"AYLA'S", start:'19:00', end:'19:45'},
+    {stage:'chic', name:'WIM', start:'20:15', end:'21:00'},
+    {stage:'chic', name:'YENTED', start:'21:30', end:'22:15'},
+    {stage:'chic', name:'PURPEECH', start:'22:45', end:'23:30'},
+
+    // Kratom
+    {stage:'krat', name:'WARIN', start:'13:45', end:'14:30'},
+    {stage:'krat', name:'FULL', start:'15:00', end:'15:45'},
+    {stage:'krat', name:'เขียนไขและวานิช', start:'16:15', end:'17:00'},
+    {stage:'krat', name:'ดวงดาวเดียวดาย', start:'17:30', end:'18:15'},
+    {stage:'krat', name:'ไววิทย์', start:'18:45', end:'19:30'},
+    {stage:'krat', name:'คณะขวัญใจ', start:'20:00', end:'20:45'},
+    {stage:'krat', name:'SELINA AND SIRINYA', start:'21:15', end:'22:00'},
+    {stage:'krat', name:'หงา คาราวาน', start:'22:30', end:'23:15'},
+
+    // Rumwong
+    {stage:'rum', name:'ระเบียบวาทะศิลป์', start:'16:00', end:'18:00'},
+    {stage:'rum', name:'ลำไย ไหทองคำ', start:'21:00', end:'22:00'}
+  ]
+};
+
+// render rows
+const rowsEl = document.getElementById('rows');
+function renderDay(day){
+  rowsEl.innerHTML = '';
+  // create stage rows
+  stages.forEach(s=>{
+    const row = document.createElement('div');
+    row.className = 'stage-row';
+    const label = document.createElement('div');
+    label.className = 'stage-label';
+    label.textContent = s.title;
+    const track = document.createElement('div');
+    track.className = 'stage-track';
+    // background slots
+    const bg = document.createElement('div');
+    bg.className = 'slot-line';
+    for(let i=0;i< (endHour-startHour); i++){
+      const slot = document.createElement('div');
+      slot.className='slot';
+      bg.appendChild(slot);
+    }
+    track.appendChild(bg);
+    row.appendChild(label);
+    row.appendChild(track);
+    rowsEl.appendChild(row);
+  });
+
+  // place badges
+  const items = lineup[day] || [];
+  items.forEach(it=>{
+    const si = stages.findIndex(s=>s.id === it.stage);
+    if(si<0) return;
+    const parse = t => {
+      const [hh,mm]=t.split(':').map(n=>parseInt(n,10));
+      return hh*60 + mm;
+    };
+    const sh = parse(it.start);
+    const eh = parse(it.end);
+    const leftPct = ((sh - startHour*60)/totalMinutes)*100;
+    const widthPct = ((eh - sh)/totalMinutes)*100;
+    const rowEls = document.querySelectorAll('.stage-row');
+    const targetTrack = rowEls[si].querySelector('.stage-track');
+    const badge = document.createElement('div');
+    badge.className = 'badge ' + (stages[si].cls || '');
+    badge.style.left = Math.max(0,leftPct) + '%';
+    badge.style.width = (Math.max(4,widthPct)) + '%';
+    badge.title = `${it.name} (${it.start}–${it.end})`;
+    badge.textContent = `${it.name} — ${it.start}`;
+    // attach data
+    badge.dataset.name = it.name;
+    badge.dataset.start = it.start;
+    badge.dataset.end = it.end;
+    badge.dataset.stage = stages[si].title;
+    // click toggle
+    badge.addEventListener('click', ()=>{
+      badge.classList.toggle('selected');
+      updateMyList(badge);
+    });
+    targetTrack.appendChild(badge);
+  });
+}
+
+// personal schedule
+const mylistEl = document.getElementById('mylist');
+function updateMyList(badgeEl){
+  // collect all selected badges
+  const selected = Array.from(document.querySelectorAll('.badge.selected'));
+  // map to items
+  const items = selected.map(b=>({
+    name: b.dataset.name,
+    start: b.dataset.start,
+    end: b.dataset.end,
+    stage: b.dataset.stage
+  }));
+  // sort by start time
+  items.sort((a,b)=>{
+    const ta = timeToMinutes(a.start);
+    const tb = timeToMinutes(b.start);
+    return ta - tb;
+  });
+  // render
+  mylistEl.innerHTML = '';
+  if(items.length===0){
+    mylistEl.innerHTML = '<div class="muted">ยังไม่มีวงที่เลือก — คลิกที่ป้ายเพื่อเพิ่ม</div>';
+    return;
+  }
+  items.forEach(it=>{
+    const div = document.createElement('div');
+    div.className = 'my-item';
+    div.innerHTML = `<div><strong>${it.name}</strong><div class="muted" style="font-size:13px">${it.stage}</div></div><div style="text-align:right"><div>${it.start}</div><div class="muted" style="font-size:12px">${it.end}</div></div>`;
+    mylistEl.appendChild(div);
+  });
+}
+
+function timeToMinutes(hm){
+  const [h,m]=hm.split(':').map(n=>parseInt(n,10));
+  return h*60+m;
+}
+
+// init
+renderDay('2025-12-06');
+
+// day buttons
+document.querySelectorAll('.day-btn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('.day-btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    // clear selections
+    document.querySelectorAll('.badge.selected').forEach(nb=>nb.classList.remove('selected'));
+    mylistEl.innerHTML = '<div class="muted">ยังไม่มีวงที่เลือก — คลิกที่ป้ายเพื่อเพิ่ม</div>';
+    renderDay(b.dataset.day);
+  });
+});
+
+// clear all
+document.getElementById('clearAll').addEventListener('click', ()=>{
+  document.querySelectorAll('.badge.selected').forEach(b => b.classList.remove('selected'));
+  mylistEl.innerHTML = '<div class="muted">ยังไม่มีวงที่เลือก — คลิกที่ป้ายเพื่อเพิ่ม</div>';
+});
+
+// export image
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const node = document.getElementById('root');
+  html2canvas(node, {scale: window.devicePixelRatio || 2}).then(canvas=>{
+    const data = canvas.toDataURL('image/png');
+    const link = document.createElement('a');
+    link.href = data;
+    link.download = `BMMF2025_schedule.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }).catch(err=>{
+    alert('Export ไม่สำเร็จ: '+err);
+  });
+});
+
+// set initial empty message
+mylistEl.innerHTML = '<div class="muted">ยังไม่มีวงที่เลือก — คลิกที่ป้ายเพื่อเพิ่ม</div>';
+</script>
+</body>
+</html>
